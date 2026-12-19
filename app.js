@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var VERSION = "5";
+  var VERSION = "6";
   var LECS = [
     { id: "w01", week: 1, title: "보건의료에 대한 이해 1", prof: "이중정" },
     { id: "w02", week: 2, title: "보건의료에 대한 이해 2", prof: "이중정" },
@@ -144,6 +144,7 @@
       '<div class="hero"><div><h1>문제 풀이</h1><p class="lead">강의록 ' + Object.keys(DB.lec).length + '개 · 총 ' + allItems().length + '문항</p></div>' +
       '<div class="hero-art" aria-hidden="true">' + mini(0, 'hero-rabbit') + mini(2, 'hero-heart') + mini(3, 'hero-case') + '</div>' +
       '<div class="progress-ring" style="--progress:' + progress + '%" aria-label="전체 ' + total + '세트 중 ' + completed + '세트 완료"><div><strong>' + progress + '%</strong><small>완료율</small></div></div></div>';
+    h += '<a class="btn lecture-video-link" href="https://m.youtube.com/playlist?list=PLL1SKy8ENjPw" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">▶</span> 강의 영상 바로가기 <span aria-hidden="true">↗</span></a>';
     h += '<nav class="home-tabs" aria-label="학습 유형">' + [["lecture", "#/", "강의록"], ["past", "#/past", "연도별 기출"], ["review", "#/review", "복습"]].map(function (t) {
       return '<a href="' + t[1] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[2] + '</a>';
     }).join("") + '</nav>';
