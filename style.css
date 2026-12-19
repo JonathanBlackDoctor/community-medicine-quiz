@@ -271,6 +271,14 @@ a.row:hover, button.row:hover { background: #fffbf8; }
 .score-mini { width: 66px; height: 66px; margin-left: 9px; }
 .foot { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 19px; color: var(--sub); font-size: 12px; }
 .list + .foot { border-top: 0; padding-top: 0; }
+.export-footer.wrap { padding-top: 0; color: var(--sub); font-size: 13px; }
+.export-footer details { border-top: 1px solid var(--line); padding-top: 14px; }
+.export-footer summary { color: var(--accent); font-weight: 700; cursor: pointer; }
+.export-footer p { margin: 10px 0; }
+.export-footer p:empty { display: none; }
+.export-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.export-buttons .btn { font-size: 13px; min-width: 0; flex: 1 1 140px; padding: 10px; }
+.export-buttons small { color: var(--sub); font-weight: 500; }
 @media (max-width: 420px) {
   .wrap { padding: 19px 17px 38px; }
   .brandbar { padding-bottom: 10px; }

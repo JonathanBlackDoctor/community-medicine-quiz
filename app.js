@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var VERSION = "11";
+  var VERSION = "12";
   var LECS = [
     { id: "w01", week: 1, title: "보건의료에 대한 이해 1", prof: "이중정" },
     { id: "w02", week: 2, title: "보건의료에 대한 이해 2", prof: "이중정" },
@@ -32,7 +32,7 @@
 
   /* ---------- 저장 ---------- */
   var KEY = "cmq1";
-  var store = { best: {}, wrong: {}, prog: {}, stars: {} };
+  var store = { best: {}, wrong: {}, prog: {}, stars: {}, results: {} };
   try {
     var raw = JSON.parse(localStorage.getItem(KEY) || "null");
     if (raw && raw.best && raw.wrong) store = raw;
@@ -219,7 +219,7 @@
     if (q.label) return q.label;
     var parts = q.id.split("."), l = lecMeta(parts[0]);
     var level = LEVELS.filter(function (lv) { return lv[0] === parts[1]; })[0];
-    return (l ? l.title : "") + " · " + (level ? level[1] : "보충");
+    return (l ? l.title : "") + " · " + (level ? level[1] : l && l.tbl ? "발표 핵심" : "보충");
   }
 
   function viewStars() {
@@ -459,6 +459,7 @@
     checkpointClock();
     it.ok = ok;
     if (ok) delete store.wrong[it.q.id]; else store.wrong[it.q.id] = 1;
+    recordResult(it);
     persist();
   }
 
@@ -497,6 +498,132 @@
     window.scrollTo(0, 0);
   }
 
+  /* ---------- 풀이 보고서 ---------- */
+  function recordResult(it) {
+    store.results[it.q.id] = {
+      ok: it.ok, shown: it.shown, picked: it.picked, order: it.order,
+      ms: it.elapsedMs, set: session.title
+    };
+  }
+
+  function migrateResults() {
+    if (store.results) return;
+    store.results = {};
+    var candidates = {};
+    Object.keys(store.prog).forEach(function (key) {
+      var p = store.prog[key];
+      (p.it || []).forEach(function (r) {
+        if (r[3] !== true && r[3] !== false && !r[4]) return;
+        var id = r[0];
+        // 예전 오답 노트는 마지막 채점 결과를 반영합니다.
+        if (r[3] !== null && r[3] !== !store.wrong[id]) return;
+        if (r[3] === null && store.wrong[id]) return;
+        var result = { ok: r[3], shown: !!r[4], picked: r[2], order: r[1], ms: r[5], set: p.t || key };
+        if (!candidates[id]) candidates[id] = [];
+        candidates[id].push(result);
+      });
+    });
+    Object.keys(candidates).forEach(function (id) {
+      var list = candidates[id], graded = list.filter(function (r) { return r.ok !== null; });
+      if (graded.length) list = graded;
+      // 여러 세트의 이전 기록에는 시각이 없으므로 답안 순서를 임의로 정하지 않습니다.
+      store.results[id] = list.length === 1 ? list[0] : { ok: list[0].ok, shown: true, set: "기존 여러 세트" };
+    });
+    save();
+  }
+
+  function reportRows() {
+    return allItems().filter(function (q) {
+      return store.results[q.id] || store.wrong[q.id] || store.stars[q.id];
+    }).map(function (q) {
+      var r = store.results[q.id] || { ok: store.wrong[q.id] ? false : null };
+      var graded = r.ok === true || r.ok === false;
+      var parts = q.id.split(".");
+      function choiceText(index) {
+        if (!q.c || !Number.isInteger(index) || typeof q.c[index] !== "string") return "";
+        var position = Array.isArray(r.order) ? r.order.indexOf(index) + 1 : 0;
+        return (position ? position + "번 " : "") + q.c[index];
+      }
+      var result = graded ? (q.c ? (r.ok ? "정답" : "오답") : (r.ok ? "자가채점 정답" : "자가채점 오답"))
+        : r.shown ? "해설 확인·미채점" : "미응답";
+      return [
+        "문항", starSource(q), q.label ? q.n : Number(parts[2]) + 1, q.id, result,
+        store.stars[q.id] ? "★" : "", store.wrong[q.id] ? "오답 노트" : "",
+        choiceText(r.picked), graded || r.shown ? (q.c ? choiceText(q.a) : q.ans) : "",
+        validMs(r.ms) ? clockText(r.ms) : "", r.set || "", q.q,
+        q.unsure || "", ""
+      ];
+    });
+  }
+
+  function bestRows() {
+    return Object.keys(store.best).map(function (key) {
+      var b = store.best[key], set = getSet(key);
+      return ["세트 최고 점수", set ? set.title : key, "", key, "", "", "", "", "", "", "", "", "", b[0] + " / " + b[1]];
+    });
+  }
+
+  var exportsPanel = document.getElementById("exports");
+  var exportStatus = exportsPanel.querySelector("[role=status]");
+  function exportReport(kind) {
+    var rows = reportRows(), best = bestRows();
+    if (!rows.length && !best.length) {
+      exportStatus.textContent = "아직 저장된 풀이 또는 별표가 없어요.";
+      return;
+    }
+    var count = function (label) { return rows.filter(function (r) { return r[4] === label; }).length; };
+    var summary = "문항 기록 " + rows.length + "개 · 정답 " + (count("정답") + count("자가채점 정답"))
+      + " · 오답 " + (count("오답") + count("자가채점 오답")) + " · 미채점/미응답 " + (count("미응답") + count("해설 확인·미채점"))
+      + " · 별표 " + rows.filter(function (r) { return r[5]; }).length + " · 최고 점수 " + best.length + "세트";
+    var report = kind === "report", content;
+    if (report) {
+      var lines = ["지역사회의료 통합 풀이 결과", summary,
+        "이 브라우저의 문항별 최신 저장 기록과 현재 별표·오답 노트입니다.",
+        "이전 버전에서 이미 완료한 세트는 남아 있는 최고 점수와 오답 기록만 포함되며 당시 개별 답안은 확인할 수 없습니다.",
+        "서술형은 자가채점입니다. 보기 번호는 실제 풀 때의 순서입니다."];
+      rows.forEach(function (r) {
+        lines.push("", "[" + r[1] + " · " + r[2] + "번 / " + r[3] + "] " + r[5] + " " + r[4],
+          r[11], "내 답 " + (r[7] || "—") + " | 정답 " + (r[8] || "—") + " | 풀이 시간 " + (r[9] || "—"));
+        if (r[6]) lines.push(r[6]);
+        if (r[10]) lines.push("풀이 세트 " + r[10]);
+        if (r[12]) lines.push("정답 불확실 " + r[12]);
+      });
+      if (best.length) {
+        lines.push("", "[세트 최고 점수]");
+        best.forEach(function (r) { lines.push(r[1] + " (" + r[3] + ") " + r[13]); });
+      }
+      content = lines.join("\r\n");
+    } else {
+      var header = ["기록 유형", "문항 출처", "문항 번호", "ID", "결과", "별표", "오답 노트", "내 답", "정답", "풀이 시간", "풀이 세트", "문제", "정답 불확실", "세트 최고 점수"];
+      content = [header].concat(rows, best).map(function (r) {
+        return r.map(function (v) {
+          var cell = String(v == null ? "" : v).replace(/^(?=\s*[=+@-]|[\t\r\n])/, "'");
+          return '"' + cell.replace(/"/g, '""') + '"';
+        }).join(",");
+      }).join("\r\n");
+    }
+    exportStatus.textContent = summary;
+    var link = document.createElement("a");
+    link.download = report ? "지역사회의료_통합풀이결과.txt" : "지역사회의료_풀이결과.csv";
+    var url = URL.createObjectURL(new Blob(["\ufeff", content, "\r\n"], { type: report ? "text/plain;charset=utf-8" : "text/csv;charset=utf-8" }));
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+  exportsPanel.addEventListener("click", function (ev) {
+    var button = ev.target.closest("[data-export]");
+    if (button) exportReport(button.getAttribute("data-export"));
+  });
+  exportsPanel.addEventListener("toggle", function () {
+    if (exportsPanel.open) exportsPanel.scrollIntoView({ block: "nearest" });
+  });
+  window.addEventListener("hashchange", function () {
+    exportsPanel.open = false;
+    exportStatus.textContent = "";
+  });
+
   /* ---------- 이벤트 ---------- */
   app.addEventListener("click", function (ev) {
     var el = ev.target.closest("[data-act]");
@@ -522,7 +649,7 @@
       var ex = app.querySelector(".exp");
       if (ex && ex.getBoundingClientRect().bottom > window.innerHeight) ex.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } else if (act === "show" && it) {
-      checkpointClock(); it.shown = true; persist(); viewQuiz();
+      checkpointClock(); it.shown = true; recordResult(it); persist(); viewQuiz();
     } else if (act === "self" && it) {
       mark(it, el.getAttribute("data-ok") === "1"); next();
     } else if (act === "next") {
@@ -537,7 +664,7 @@
       var qs = s.items.filter(function (x) { return !x.ok; }).map(function (x) { return x.q; });
       if (startQuiz(s.key, qs)) { session.title = s.title; viewQuiz(); }
     } else if (act === "reset") {
-      if (confirm("이 기기에 저장된 풀이 기록과 오답 노트, 별표를 모두 지울까요?")) { store = { best: {}, wrong: {}, prog: {}, stars: {} }; save(); route(); }
+      if (confirm("이 기기에 저장된 풀이 기록과 오답 노트, 별표를 모두 지울까요?")) { store = { best: {}, wrong: {}, prog: {}, stars: {}, results: {} }; save(); route(); }
     }
   });
   function next() {
@@ -586,7 +713,13 @@
   files.forEach(function (f) {
     var s = document.createElement("script");
     s.src = "data/" + f + ".js?v=" + VERSION;
-    s.onload = s.onerror = function () { if (--left === 0) route(); };
+    s.onload = s.onerror = function () {
+      if (--left === 0) {
+        migrateResults();
+        document.getElementById("export-footer").hidden = false;
+        route();
+      }
+    };
     document.head.appendChild(s);
   });
 })();

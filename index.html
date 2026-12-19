@@ -22,10 +22,21 @@
 <meta name="twitter:description" content="강의록별 요약과 난이도별 문제, 기출로 익히는 지역사회의료">
 <meta name="twitter:image" content="https://jonathanblackdoctor.github.io/community-medicine-quiz/assets/og-card.png">
 <meta name="twitter:image:alt" content="지역사회의료 문제 풀이 — 코랄색 의료기관과 의료진 일러스트">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <main id="app" class="wrap"><p class="loading">불러오는 중…</p></main>
-<script src="app.js?v=11"></script>
+<footer class="export-footer wrap" id="export-footer" hidden>
+  <details id="exports">
+    <summary>↓ 내보내기</summary>
+    <p>문항별 풀이 결과와 별표, 세트 최고 점수를 한 파일에 담습니다.</p>
+    <div class="export-buttons">
+      <button class="btn ghost" type="button" data-export="report">통합 풀이 보고서 <small>TXT</small></button>
+      <button class="btn ghost" type="button" data-export="results">같은 기록 받기 <small>CSV</small></button>
+    </div>
+    <p role="status" aria-live="polite"></p>
+  </details>
+</footer>
+<script src="app.js?v=12"></script>
 </body>
 </html>
