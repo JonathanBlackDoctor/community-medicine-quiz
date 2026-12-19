@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var VERSION = "12";
+  var VERSION = "13";
   var LECS = [
     { id: "w01", week: 1, title: "보건의료에 대한 이해 1", prof: "이중정" },
     { id: "w02", week: 2, title: "보건의료에 대한 이해 2", prof: "이중정" },
@@ -42,7 +42,7 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 무시 */ } }
 
   /* ---------- 활동 기록 (익명) ---------- */
-  var LOG_URL = "", LOG_KEY = ""; // Supabase 주소와 공개(publishable) 키. 비어 있으면 보내지 않음
+  var LOG_URL = "https://lfptlrvarmobagtbcqto.supabase.co", LOG_KEY = "sb_publishable_Eu4R_AG0bjnLNvc2i_zZ5A_zh07nhhp"; // Supabase 주소와 공개(publishable) 키. 비어 있으면 보내지 않음
   var logQueue = [], uid = "";
   function log(type, data) {
     if (!LOG_URL || !/\.github\.io$/.test(location.hostname)) return;
