@@ -105,6 +105,8 @@ td:first-child { font-weight: 600; white-space: nowrap; }
 .bar { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 26px; }
 .bar i { display: block; height: 100%; background: var(--accent); transition: width .25s; }
 .count { font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.restart { margin-right: 14px; color: var(--faint); font-size: 13px; }
+.restart:hover { color: var(--ink); }
 .qmeta { font-size: 13px; color: var(--sub); margin-bottom: 8px; }
 .q { font-size: 19px; line-height: 1.55; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 20px; }
 .choices { display: grid; gap: 9px; }

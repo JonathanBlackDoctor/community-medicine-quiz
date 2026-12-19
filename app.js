@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var VERSION = "2";
+  var VERSION = "3";
   var LECS = [
     { id: "w01", week: 1, title: "보건의료에 대한 이해 1", prof: "이중정" },
     { id: "w02", week: 2, title: "보건의료에 대한 이해 2", prof: "이중정" },
@@ -27,11 +27,12 @@
 
   /* ---------- 저장 ---------- */
   var KEY = "cmq1";
-  var store = { best: {}, wrong: {} };
+  var store = { best: {}, wrong: {}, prog: {} };
   try {
     var raw = JSON.parse(localStorage.getItem(KEY) || "null");
     if (raw && raw.best && raw.wrong) store = raw;
   } catch (e) { /* 저장소를 못 쓰는 환경에서는 기록 없이 동작 */ }
+  if (!store.prog) store.prog = {};
   function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 무시 */ } }
 
   /* ---------- 도우미 ---------- */
@@ -101,6 +102,8 @@
     return null;
   }
   function bestText(key, total) {
+    var p = store.prog[key];
+    if (p) return "이어 풀기 " + p.it.filter(function (r) { return r[3] !== null; }).length + " / " + p.it.length;
     var b = store.best[key];
     if (!b) return total ? total + "문항" : "";
     return b[0] + " / " + b[1];
@@ -147,7 +150,7 @@
       ? '<a class="row" href="#/q/wrong"><span class="body"><div class="t">오답 노트</div><div class="s">틀린 문제만 다시 풀기 · 맞히면 빠집니다</div></span><span class="meta">' + nw + '문항</span><span class="chev">›</span></a>'
       : '<div class="row off"><span class="body"><div class="t">오답 노트</div><div class="s">틀린 문제가 여기에 모입니다</div></span></div>';
     h += nl
-      ? '<a class="row" href="#/q/mock"><span class="body"><div class="t">실전 모의 36문항</div><div class="s">올라온 강의록의 표준·심화에서 무작위 출제</div></span><span class="chev">›</span></a>'
+      ? '<a class="row" href="#/q/mock"><span class="body"><div class="t">실전 모의 36문항</div><div class="s">올라온 강의록의 표준·심화에서 무작위 출제</div></span><span class="meta">' + bestText("mock", 0) + '</span><span class="chev">›</span></a>'
       : "";
     h += "</div>";
 
@@ -192,9 +195,38 @@
   }
 
   /* ---------- 화면: 문제 풀이 ---------- */
-  function startQuiz(key, onlyItems) {
+  /* 진행 위치 저장: 세트별로 문항 순서, 보기 순서, 고른 답, 현재 위치를 남긴다 */
+  function persist() {
+    var s = session;
+    if (!s || s.done) return;
+    store.prog[s.key] = {
+      t: s.title, nb: s.noBest ? 1 : 0, i: s.i,
+      it: s.items.map(function (x) { return [x.q.id, x.order, x.picked, x.ok, x.shown ? 1 : 0]; })
+    };
+    save();
+  }
+  function restore(key, set) {
+    var p = store.prog[key];
+    if (!p || !p.it || !p.it.length) return null;
+    var map = {}, items = [];
+    allItems().forEach(function (q) { map[q.id] = q; });
+    for (var k = 0; k < p.it.length; k++) {
+      var r = p.it[k], q = map[r[0]];
+      if (!q || (q.c && (!r[1] || r[1].length !== q.c.length)) || (!q.c && r[1])) return null;
+      items.push({ q: q, order: r[1], picked: r[2], ok: r[3], shown: !!r[4] });
+    }
+    return { key: key, title: p.t || set.title, back: set.back, noBest: !!p.nb, items: items, i: Math.min(p.i || 0, items.length - 1), done: false };
+  }
+
+  function startQuiz(key, onlyItems, fresh) {
     var set = getSet(key);
-    if (!set || !set.items.length) { location.hash = "#/"; return false; }
+    if (!set) { location.hash = "#/"; return false; }
+    if (!onlyItems && !fresh) {
+      var resumed = restore(key, set);
+      if (resumed) { session = resumed; return true; }
+    }
+    delete store.prog[key];
+    if (!set.items.length) { save(); location.hash = "#/"; return false; }
     var items = onlyItems || set.items;
     session = {
       key: key, title: set.title, back: set.back, noBest: set.noBest || !!onlyItems,
@@ -213,7 +245,7 @@
     if (s.done) return viewResult();
     var it = s.items[s.i], q = it.q, n = s.items.length;
     var answered = it.ok !== null;
-    var h = '<div class="top"><a class="back" href="' + s.back + '">‹ 그만하기</a><span class="count">' + (s.i + 1) + " / " + n + "</span></div>" +
+    var h = '<div class="top"><a class="back" href="' + s.back + '">‹ 나가기</a><span class="count"><button class="restart" data-act="restart">처음부터</button>' + (s.i + 1) + " / " + n + "</span></div>" +
       '<div class="bar"><i style="width:' + ((s.i + (answered ? 1 : 0)) / n * 100) + '%"></i></div>';
     var meta = [s.title];
     if (q.label) meta = [q.label];
@@ -261,12 +293,14 @@
   function mark(it, ok) {
     it.ok = ok;
     if (ok) delete store.wrong[it.q.id]; else store.wrong[it.q.id] = 1;
-    save();
+    persist();
   }
 
   function finish() {
     var s = session;
     s.done = true;
+    delete store.prog[s.key];
+    save();
     var score = s.items.filter(function (x) { return x.ok; }).length;
     if (!s.noBest) {
       var b = store.best[s.key];
@@ -308,23 +342,25 @@
       var ex = app.querySelector(".exp");
       if (ex && ex.getBoundingClientRect().bottom > window.innerHeight) ex.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } else if (act === "show" && it) {
-      it.shown = true; viewQuiz();
+      it.shown = true; persist(); viewQuiz();
     } else if (act === "self" && it) {
       mark(it, el.getAttribute("data-ok") === "1"); next();
     } else if (act === "next") {
       next();
+    } else if (act === "restart") {
+      if (confirm("이 세트를 처음부터 다시 풀까요? 지금까지의 진행 위치는 지워집니다.") && startQuiz(s.key, null, true)) viewQuiz();
     } else if (act === "retry") {
-      if (startQuiz(s.key)) viewQuiz();
+      if (startQuiz(s.key, null, true)) viewQuiz();
     } else if (act === "retry-wrong") {
       var qs = s.items.filter(function (x) { return !x.ok; }).map(function (x) { return x.q; });
       if (startQuiz(s.key, qs)) { session.title = s.title; viewQuiz(); }
     } else if (act === "reset") {
-      if (confirm("이 기기에 저장된 풀이 기록과 오답 노트를 모두 지울까요?")) { store = { best: {}, wrong: {} }; save(); route(); }
+      if (confirm("이 기기에 저장된 풀이 기록과 오답 노트를 모두 지울까요?")) { store = { best: {}, wrong: {}, prog: {} }; save(); route(); }
     }
   });
   function next() {
     var s = session;
-    if (s.i + 1 < s.items.length) { s.i++; viewQuiz(); } else { finish(); viewResult(); }
+    if (s.i + 1 < s.items.length) { s.i++; persist(); viewQuiz(); } else { finish(); viewResult(); }
   }
   document.addEventListener("keydown", function (ev) {
     if (!session || session.done || !/^#\/q\//.test(location.hash) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
