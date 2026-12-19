@@ -157,7 +157,7 @@ QUIZ.lecture({
         "a": 1,
         "e": "첫 번째 의뢰기관(District Hospital)의 인구 규모는 5만~50만 명이다. 두 번째 의뢰기관(Regional Hospital)의 50만~500만 명과 짝지어 외운다.",
         "w": [
-          "강의록에 제시된 구간이 아니다. District Hospital은 5만 명부터다.",
+          "일차의료(Primary care) 단계의 인구 규모다. District Hospital은 5만 명부터다.",
           "맞다. District Hospital의 인구 규모다.",
           "두 번째 의뢰기관(Regional Hospital)의 인구 규모다.",
           "강의록에 제시된 구간이 아니다. 가장 큰 구간은 50만~500만 명이다.",
