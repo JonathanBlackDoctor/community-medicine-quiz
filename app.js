@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var VERSION = "13";
+  var VERSION = "14";
   var LECS = [
     { id: "w01", week: 1, title: "보건의료에 대한 이해 1", prof: "이중정" },
     { id: "w02", week: 2, title: "보건의료에 대한 이해 2", prof: "이중정" },
