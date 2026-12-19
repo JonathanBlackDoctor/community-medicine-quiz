@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var VERSION = "6";
+  var VERSION = "8";
   var LECS = [
     { id: "w01", week: 1, title: "보건의료에 대한 이해 1", prof: "이중정" },
     { id: "w02", week: 2, title: "보건의료에 대한 이해 2", prof: "이중정" },
@@ -28,12 +28,13 @@
 
   /* ---------- 저장 ---------- */
   var KEY = "cmq1";
-  var store = { best: {}, wrong: {}, prog: {} };
+  var store = { best: {}, wrong: {}, prog: {}, stars: {} };
   try {
     var raw = JSON.parse(localStorage.getItem(KEY) || "null");
     if (raw && raw.best && raw.wrong) store = raw;
   } catch (e) { /* 저장소를 못 쓰는 환경에서는 기록 없이 동작 */ }
   if (!store.prog) store.prog = {};
+  if (!store.stars) store.stars = {};
   function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 무시 */ } }
 
   /* ---------- 도우미 ---------- */
@@ -87,6 +88,15 @@
   function wrongItems() {
     return allItems().filter(function (q) { return store.wrong[q.id]; });
   }
+  function starredItems() {
+    return allItems().filter(function (q) { return store.stars[q.id]; });
+  }
+  function matchingStarProgress(items) {
+    var p = store.prog.stars;
+    if (!p || !p.it || p.it.length !== items.length) return false;
+    var ids = new Set(items.map(function (q) { return q.id; }));
+    return p.it.every(function (r) { return ids.has(r[0]); });
+  }
   function getSet(key) {
     var m;
     if ((m = /^(w\d\d)\.(easy|mid|hard)$/.exec(key))) {
@@ -103,6 +113,11 @@
       return { title: m[1] + "년 기출", back: "#/past", items: pastItems(+m[1]) };
     }
     if (key === "wrong") return { title: "오답 노트", back: "#/review", items: shuffle(wrongItems()), noBest: true };
+    if (key === "stars") return { title: "별표 문제", back: "#/stars", items: starredItems(), noBest: true };
+    if ((m = /^star\.(.+)$/.exec(key))) {
+      var one = allItems().filter(function (q) { return q.id === m[1]; });
+      return { title: "별표 문제", back: "#/stars", items: one, noBest: true };
+    }
     if (key === "mock") {
       var pool = [];
       LECS.forEach(function (l) { pool = pool.concat(lecItems(l.id, "mid"), lecItems(l.id, "hard"), extraItems(l.id)); });
@@ -178,13 +193,42 @@
       });
       h += '</div>';
     } else {
-      var nw = wrongItems().length;
+      var nw = wrongItems().length, ns = starredItems().length;
       h += '<div class="list home-list" aria-label="복습">';
+      h += '<a class="row" href="#/stars"><span class="star-row-icon" aria-hidden="true">★</span><span class="body"><div class="t">별표 노트</div><div class="s">별표한 문제 모아보기</div></span><span class="meta">' + ns + '문항</span><span class="chev">›</span></a>';
       h += nw ? '<a class="row" href="#/q/wrong">' + mini(18, 'row-mini') + '<span class="body"><div class="t">오답 노트</div><div class="s">틀린 문제 다시 풀기</div></span><span class="meta">' + nw + '문항</span><span class="chev">›</span></a>' :
         '<div class="row off">' + mini(18, 'row-mini') + '<span class="body"><div class="t">오답 노트</div><div class="s">틀린 문제가 여기에 모입니다</div></span><span class="meta">0문항</span></div>';
       h += '<a class="row" href="#/q/mock">' + mini(15, 'row-mini') + '<span class="body"><div class="t">실전 모의 36문항</div><div class="s">표준·심화·보충에서 무작위 출제</div></span><span class="meta">' + bestText("mock", 0) + '</span><span class="chev">›</span></a></div>';
     }
     h += '<p class="foot">풀이 기록은 이 브라우저에 저장됩니다.<br>기출은 복기 문항이며 불확실한 정답은 따로 표시합니다.<br><button data-act="reset">풀이 기록 지우기</button></p>';
+    app.innerHTML = h;
+  }
+
+  function starButton(q, compact) {
+    var marked = !!store.stars[q.id];
+    var label = marked ? "별표 해제" : "별표 추가";
+    return '<button type="button" class="star-toggle' + (compact ? ' compact' : '') + '" data-act="star" data-id="' + esc(q.id) + '" aria-pressed="' + marked + '" aria-label="' + label + '" title="' + label + '">' + (marked ? '★' : '☆') + '</button>';
+  }
+
+  function starSource(q) {
+    if (q.label) return q.label;
+    var parts = q.id.split("."), l = lecMeta(parts[0]);
+    var level = LEVELS.filter(function (lv) { return lv[0] === parts[1]; })[0];
+    return (l ? l.title : "") + " · " + (level ? level[1] : "보충");
+  }
+
+  function viewStars() {
+    var items = starredItems();
+    var h = '<div class="top"><a class="back" href="#/review">‹ 복습</a><span class="count">' + items.length + '문항</span></div><h1>별표 노트</h1>';
+    if (items.length) {
+      h += '<a class="btn star-practice" href="#/q/stars">' + (matchingStarProgress(items) ? bestText("stars", items.length) : '별표 문제 풀기') + '</a><div class="star-list">';
+      items.forEach(function (q) {
+        h += '<div class="star-item"><a class="star-question" href="#/q/star.' + esc(q.id) + '"><div class="s">' + esc(starSource(q)) + '</div><div class="t">' + fmt(q.q) + '</div></a>' + starButton(q, false) + '</div>';
+      });
+      h += '</div>';
+    } else {
+      h += '<p class="lead star-empty">문제에서 별표를 누르면 여기에 모입니다.</p>';
+    }
     app.innerHTML = h;
   }
 
@@ -312,6 +356,7 @@
   function restore(key, set) {
     var p = store.prog[key];
     if (!p || !p.it || !p.it.length) return null;
+    if (key === "stars" && !matchingStarProgress(set.items)) return null;
     var map = {}, items = [];
     allItems().forEach(function (q) { map[q.id] = q; });
     for (var k = 0; k < p.it.length; k++) {
@@ -331,8 +376,8 @@
       if (resumed) { session = resumed; return true; }
     }
     delete store.prog[key];
-    if (!set.items.length) { save(); location.hash = "#/"; return false; }
     var items = onlyItems || set.items;
+    if (!items.length) { save(); location.hash = set.back; return false; }
     session = {
       key: key, title: set.title, back: set.back, noBest: set.noBest || !!onlyItems,
       items: items.map(function (q) {
@@ -353,7 +398,7 @@
     var h = '<div class="top quiz-top"><a class="back" href="' + s.back + '">‹ 나가기</a>' + setClockMarkup(s) + '<span class="count"><button class="restart" data-act="restart">처음부터</button>' + (s.i + 1) + " / " + n + "</span></div>";
     var meta = [s.title];
     if (q.label) meta = [q.label];
-    h += '<div class="qmeta">' + mini(17, 'inline-mini') + esc(meta.join(" · ")) + (q.unsure ? '<span class="tag">정답 불확실</span>' : "") + (q.c ? "" : '<span class="tag g">서술형</span>') + "</div>";
+    h += '<div class="qheading"><div class="qmeta">' + mini(17, 'inline-mini') + esc(meta.join(" · ")) + (q.unsure ? '<span class="tag">정답 불확실</span>' : "") + (q.c ? "" : '<span class="tag g">서술형</span>') + '</div>' + starButton(q, false) + '</div>';
     h += '<p class="q">' + fmt(q.q) + "</p>";
 
     if (q.c) {
@@ -369,14 +414,14 @@
       });
       h += "</div>";
       if (answered) {
-        h += '<div class="exp"><div class="verdict ' + (it.ok ? "ok" : "no") + '">' + mini(it.ok ? 2 : 18, 'inline-mini') + (it.ok ? "정답" : "오답") + questionTime(it) + "</div>" + fmt(q.e) + cautions(q) + "</div>" +
+        h += '<div class="exp"><div class="verdict ' + (it.ok ? "ok" : "no") + '">' + mini(it.ok ? 2 : 18, 'inline-mini') + (it.ok ? "정답" : "오답") + questionTime(it) + starButton(q, true) + "</div>" + fmt(q.e) + cautions(q) + "</div>" +
           '<div class="actions"><button class="btn" data-act="next">' + (s.i + 1 < n ? "다음 문제" : "결과 보기") + "</button></div>";
       }
     } else {
       if (!it.shown) {
         h += '<div class="actions"><button class="btn" data-act="show">답 보기</button></div>';
       } else {
-        h += '<div class="exp"><div class="short-answer-time">' + questionTime(it) + '</div><div class="ans">' + fmt(q.ans) + "</div>" + fmt(q.e) + cautions(q) + "</div>";
+        h += '<div class="exp"><div class="short-answer-time">' + questionTime(it) + starButton(q, true) + '</div><div class="ans">' + fmt(q.ans) + "</div>" + fmt(q.e) + cautions(q) + "</div>";
         if (!answered) {
           h += '<div class="actions"><button class="btn ghost" data-act="self" data-ok="0">몰랐어요</button><button class="btn" data-act="self" data-ok="1">알고 있었어요</button></div>';
         } else {
@@ -429,7 +474,7 @@
       h += "<h2>틀린 문제</h2><div class=\"panel review\">";
       wrong.forEach(function (it) {
         var q = it.q;
-        h += '<div class="item"><div class="rq">' + fmt(q.q) + '</div><div class="ra"><b>' + fmt(q.c ? q.c[q.a] : q.ans) + '</b></div><div class="re">' + fmt(q.e) + "</div></div>";
+        h += '<div class="item"><div class="result-question"><div class="rq">' + fmt(q.q) + '</div>' + starButton(q, true) + '</div><div class="ra"><b>' + fmt(q.c ? q.c[q.a] : q.ans) + '</b></div><div class="re">' + fmt(q.e) + "</div></div>";
       });
       h += "</div>";
     }
@@ -442,7 +487,20 @@
     var el = ev.target.closest("[data-act]");
     if (!el) return;
     var act = el.getAttribute("data-act"), s = session, it = s && s.items[s.i];
-    if (act === "pick" && it && it.ok === null) {
+    if (act === "star") {
+      var id = el.getAttribute("data-id"), marked = !store.stars[id];
+      if (marked) store.stars[id] = 1; else delete store.stars[id];
+      save();
+      if (location.hash === "#/stars") viewStars();
+      else app.querySelectorAll('[data-act="star"]').forEach(function (button) {
+        if (button.getAttribute("data-id") !== id) return;
+        var label = marked ? "별표 해제" : "별표 추가";
+        button.setAttribute("aria-pressed", String(marked));
+        button.setAttribute("aria-label", label);
+        button.title = label;
+        button.textContent = marked ? "★" : "☆";
+      });
+    } else if (act === "pick" && it && it.ok === null) {
       it.picked = +el.getAttribute("data-i");
       mark(it, it.picked === it.q.a);
       viewQuiz();
@@ -462,7 +520,7 @@
       var qs = s.items.filter(function (x) { return !x.ok; }).map(function (x) { return x.q; });
       if (startQuiz(s.key, qs)) { session.title = s.title; viewQuiz(); }
     } else if (act === "reset") {
-      if (confirm("이 기기에 저장된 풀이 기록과 오답 노트를 모두 지울까요?")) { store = { best: {}, wrong: {}, prog: {} }; save(); route(); }
+      if (confirm("이 기기에 저장된 풀이 기록과 오답 노트, 별표를 모두 지울까요?")) { store = { best: {}, wrong: {}, prog: {}, stars: {} }; save(); route(); }
     }
   });
   function next() {
@@ -486,6 +544,7 @@
     pauseClock();
     var h = location.hash || "#/", m;
     if ((m = /^#\/l\/(w\d\d)$/.exec(h))) { session = null; viewLecture(m[1]); window.scrollTo(0, 0); return; }
+    if (h === "#/stars") { session = null; viewStars(); window.scrollTo(0, 0); return; }
     if ((m = /^#\/q\/([\w.]+)$/.exec(h))) {
       if (startQuiz(m[1])) viewQuiz();
       return;

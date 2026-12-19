@@ -220,6 +220,24 @@ a.row:hover, button.row:hover { background: #fffbf8; }
 .quiz-top .back { padding-right: 0; white-space: nowrap; }
 .quiz-top .count { display: flex; align-items: center; flex: none; white-space: nowrap; }
 .quiz-top .restart { margin-right: 9px; white-space: nowrap; }
+.qheading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.qheading .qmeta { margin: 0; min-width: 0; }
+.star-toggle { width: 42px; height: 42px; display: inline-grid; place-items: center; flex: none; border: 1px solid var(--line); border-radius: 11px; color: var(--sub); font-size: 25px; line-height: 1; transition: color .15s, background .15s; }
+.star-toggle[aria-pressed="true"] { color: #a66a16; background: #fff5df; border-color: #f1dfb7; }
+.star-toggle:hover { color: #a66a16; background: #fff9ee; }
+.star-toggle.compact { width: 33px; height: 33px; font-size: 21px; border-radius: 9px; }
+.short-answer-time { align-items: center; gap: 7px; }
+.star-row-icon { display: grid; place-items: center; width: 45px; height: 45px; flex: none; font-size: 29px; color: #a66a16; }
+.star-practice { display: block; margin: 22px 0 12px; }
+.star-empty { margin-top: 18px; }
+.star-list { margin-top: 10px; }
+.star-item { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.star-question { flex: 1; min-width: 0; }
+.star-question .s { color: var(--accent); font-size: 12px; font-weight: 650; margin-bottom: 4px; }
+.star-question .t { font-size: 15.5px; font-weight: 650; line-height: 1.5; }
+.star-question:hover .t { color: var(--accent); }
+.result-question { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.result-question .rq { min-width: 0; }
 .set-timer, .question-time { display: inline-flex; align-items: center; gap: 5px; color: var(--sub); font-size: 12px; font-weight: 550; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: 0; }
 .set-timer { color: var(--accent); font-weight: 650; }
 .set-timer time { font-weight: 730; }
