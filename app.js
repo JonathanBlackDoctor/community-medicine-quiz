@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var VERSION = "14";
+  var VERSION = "15";
   var LECS = [
     { id: "w01", week: 1, title: "보건의료에 대한 이해 1", prof: "이중정" },
     { id: "w02", week: 2, title: "보건의료에 대한 이해 2", prof: "이중정" },
@@ -19,12 +19,14 @@
     { id: "w15", week: 15, title: "국민의료비", prof: "우형택" }
   ];
   var YEARS = [2025, 2023, 2022, 2021, 2020];
+  var MOCKS = ["m1", "m2", "m3"];
   var LEVELS = [["easy", "기초"], ["mid", "표준"], ["hard", "심화"]];
-  var DB = { lec: {}, past: {}, extra: {} };
+  var DB = { lec: {}, past: {}, extra: {}, mock: {} };
   window.QUIZ = {
     lecture: function (d) { DB.lec[d.id] = d; },
     past: function (d) { DB.past[d.year] = d; },
-    extra: function (d) { DB.extra[d.id] = d; }
+    extra: function (d) { DB.extra[d.id] = d; },
+    mock: function (d) { DB.mock[d.id] = d; }
   };
 
   var app = document.getElementById("app");
@@ -105,6 +107,13 @@
       return Object.assign({ id: "p" + year + "." + q.n, label: year + "년 기출 " + q.n + "번" }, q);
     });
   }
+  function mockItems(id) {
+    var d = DB.mock[id];
+    if (!d) return [];
+    return d.items.map(function (q, i) {
+      return Object.assign({ id: id + ".q." + i, n: i + 1, label: d.title + " " + (i + 1) + "번", mix: true }, q);
+    });
+  }
   function lecPast(id) {
     var out = [];
     YEARS.forEach(function (y) { pastItems(y).forEach(function (q) { if (q.lec === id) out.push(q); }); });
@@ -114,6 +123,7 @@
     var out = [];
     LECS.forEach(function (l) { LEVELS.forEach(function (lv) { out = out.concat(lecItems(l.id, lv[0])); }); out = out.concat(extraItems(l.id)); });
     YEARS.forEach(function (y) { out = out.concat(pastItems(y)); });
+    MOCKS.forEach(function (id) { out = out.concat(mockItems(id)); });
     return out;
   }
   function wrongItems() {
@@ -144,6 +154,9 @@
     if ((m = /^y(\d{4})$/.exec(key))) {
       return { title: m[1] + "년 기출", back: "#/past", items: pastItems(+m[1]) };
     }
+    if ((m = /^m\d$/.exec(key)) && DB.mock[key]) {
+      return { title: DB.mock[key].title, back: "#/mock", items: mockItems(key) };
+    }
     if (key === "wrong") return { title: "오답 노트", back: "#/review", items: shuffle(wrongItems()), noBest: true };
     if (key === "stars") return { title: "별표 문제", back: "#/stars", items: starredItems(), noBest: true };
     if ((m = /^star\.(.+)$/.exec(key))) {
@@ -153,7 +166,7 @@
     if (key === "mock") {
       var pool = [];
       LECS.forEach(function (l) { pool = pool.concat(lecItems(l.id, "mid"), lecItems(l.id, "hard"), extraItems(l.id)); });
-      return { title: "실전 모의 36문항", back: "#/review", items: shuffle(pool).slice(0, 36), noBest: true };
+      return { title: "무작위 모의 36문항", back: "#/mock", items: shuffle(pool).slice(0, 36), noBest: true };
     }
     return null;
   }
@@ -174,7 +187,7 @@
   }
 
   function viewHome() {
-    var tab = location.hash === "#/past" ? "past" : location.hash === "#/review" ? "review" : "lecture";
+    var tab = location.hash === "#/past" ? "past" : location.hash === "#/mock" ? "mock" : location.hash === "#/review" ? "review" : "lecture";
     var total = 0, completed = 0;
     function countSet(key, items) {
       if (!items.length) return;
@@ -186,13 +199,14 @@
       countSet(l.id + ".extra", extraItems(l.id));
     });
     YEARS.forEach(function (y) { countSet("y" + y, pastItems(y)); });
+    MOCKS.forEach(function (id) { countSet(id, mockItems(id)); });
     var progress = total ? Math.round(completed / total * 100) : 0;
     var h = '<header class="brandbar"><a class="brand" href="#/">' + mini(1, 'brand-mini') + '지역사회의료</a><span class="brand-caption">의료관리와 지역사회의학</span></header>' +
       '<div class="hero"><div><h1>문제 풀이</h1><p class="lead">강의록 ' + LECS.filter(function (l) { return !l.tbl && DB.lec[l.id]; }).length + '개 · TBL ' + LECS.filter(function (l) { return l.tbl && DB.lec[l.id]; }).length + '회 · 총 ' + allItems().length + '문항</p></div>' +
       '<div class="hero-art" aria-hidden="true">' + mini(0, 'hero-rabbit') + mini(2, 'hero-heart') + mini(3, 'hero-case') + '</div>' +
       '<div class="progress-ring" style="--progress:' + progress + '%" aria-label="전체 ' + total + '세트 중 ' + completed + '세트 완료"><div><strong>' + progress + '%</strong><small>완료율</small></div></div></div>';
     h += '<a class="btn lecture-video-link" href="https://m.youtube.com/playlist?list=PLL1SKy8ENjPw" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">▶</span> 강의 영상 바로가기 <span aria-hidden="true">↗</span></a>';
-    h += '<nav class="home-tabs" aria-label="학습 유형">' + [["lecture", "#/", "강의·TBL"], ["past", "#/past", "연도별 기출"], ["review", "#/review", "복습"]].map(function (t) {
+    h += '<nav class="home-tabs" aria-label="학습 유형">' + [["lecture", "#/", "강의·TBL"], ["past", "#/past", "기출"], ["mock", "#/mock", "모의고사"], ["review", "#/review", "복습"]].map(function (t) {
       return '<a href="' + t[1] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[2] + '</a>';
     }).join("") + '</nav>';
 
@@ -224,13 +238,22 @@
         h += '<a class="row" href="#/q/y' + y + '">' + mini(pastIcons[index], 'row-mini') + '<span class="body"><div class="t">' + y + '년</div><div class="s">' + esc(d.info || "") + '</div></span><span class="meta' + bestClass("y" + y) + '">' + bestText("y" + y, d.items.length) + '</span><span class="chev">›</span></a>';
       });
       h += '</div>';
+    } else if (tab === "mock") {
+      h += '<div class="list home-list" aria-label="실전모의고사">';
+      var mockIcons = [15, 17, 13];
+      MOCKS.forEach(function (id, index) {
+        var d = DB.mock[id];
+        if (!d) return;
+        h += '<a class="row" href="#/q/' + id + '">' + mini(mockIcons[index], 'row-mini') + '<span class="body"><div class="t">' + esc(d.title) + '</div><div class="s">' + esc(d.info || "실제 시험 형식 5지선다") + '</div></span><span class="meta' + bestClass(id) + '">' + bestText(id, d.items.length) + '</span><span class="chev">›</span></a>';
+      });
+      h += '<a class="row" href="#/q/mock">' + mini(16, 'row-mini') + '<span class="body"><div class="t">무작위 모의 36문항</div><div class="s">표준·심화·보충에서 매번 새로 출제</div></span><span class="meta">' + bestText("mock", 0) + '</span><span class="chev">›</span></a></div>';
     } else {
       var nw = wrongItems().length, ns = starredItems().length;
       h += '<div class="list home-list" aria-label="복습">';
       h += '<a class="row" href="#/stars"><span class="star-row-icon" aria-hidden="true">★</span><span class="body"><div class="t">별표 노트</div><div class="s">별표한 문제 모아보기</div></span><span class="meta">' + ns + '문항</span><span class="chev">›</span></a>';
       h += nw ? '<a class="row" href="#/q/wrong">' + mini(18, 'row-mini') + '<span class="body"><div class="t">오답 노트</div><div class="s">틀린 문제 다시 풀기</div></span><span class="meta">' + nw + '문항</span><span class="chev">›</span></a>' :
         '<div class="row off">' + mini(18, 'row-mini') + '<span class="body"><div class="t">오답 노트</div><div class="s">틀린 문제가 여기에 모입니다</div></span><span class="meta">0문항</span></div>';
-      h += '<a class="row" href="#/q/mock">' + mini(15, 'row-mini') + '<span class="body"><div class="t">실전 모의 36문항</div><div class="s">표준·심화·보충에서 무작위 출제</div></span><span class="meta">' + bestText("mock", 0) + '</span><span class="chev">›</span></a></div>';
+      h += '</div>';
     }
     h += '<p class="foot">풀이 기록은 이 브라우저에 저장됩니다.<br>기출은 복기 문항이며 불확실한 정답은 따로 표시합니다.<br><button data-act="reset">풀이 기록 지우기</button></p>';
     app.innerHTML = h;
@@ -740,7 +763,7 @@
   window.addEventListener("hashchange", route);
 
   /* ---------- 데이터 불러오기 ---------- */
-  var files = LECS.map(function (l) { return l.id; }).concat(LECS.map(function (l) { return l.id + "x"; }), YEARS.map(function (y) { return "past" + y; }));
+  var files = LECS.map(function (l) { return l.id; }).concat(LECS.map(function (l) { return l.id + "x"; }), YEARS.map(function (y) { return "past" + y; }), MOCKS.map(function (id) { return "mock" + id.slice(1); }));
   var left = files.length;
   files.forEach(function (f) {
     var s = document.createElement("script");
