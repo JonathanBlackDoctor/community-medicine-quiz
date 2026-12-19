@@ -41,6 +41,33 @@
   if (!store.stars) store.stars = {};
   function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 무시 */ } }
 
+  /* ---------- 활동 기록 (익명) ---------- */
+  var LOG_URL = "", LOG_KEY = ""; // Supabase 주소와 공개(publishable) 키. 비어 있으면 보내지 않음
+  var logQueue = [], uid = "";
+  function log(type, data) {
+    if (!LOG_URL || !/\.github\.io$/.test(location.hostname)) return;
+    try {
+      if (!uid) {
+        uid = localStorage.getItem("cmq1.uid") || Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        localStorage.setItem("cmq1.uid", uid);
+      }
+      logQueue.push({ uid: uid, type: type, data: data || {} });
+      if (logQueue.length >= 20) flushLog();
+    } catch (e) { /* 기록 실패는 풀이에 영향을 주지 않음 */ }
+  }
+  function flushLog() {
+    if (!logQueue.length) return;
+    try {
+      fetch(LOG_URL + "/rest/v1/events", {
+        method: "POST", keepalive: true, body: JSON.stringify(logQueue.splice(0)),
+        headers: { apikey: LOG_KEY, "Content-Type": "application/json", Prefer: "return=minimal" }
+      }).catch(function () {});
+    } catch (e) { /* 무시 */ }
+  }
+  setInterval(flushLog, 10000);
+  window.addEventListener("pagehide", flushLog);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) flushLog(); });
+
   /* ---------- 도우미 ---------- */
   function esc(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -384,7 +411,7 @@
     if (!set) { location.hash = "#/"; return false; }
     if (!onlyItems && !fresh) {
       var resumed = restore(key, set);
-      if (resumed) { session = resumed; return true; }
+      if (resumed) { session = resumed; log("resume", { set: key, i: resumed.i }); return true; }
     }
     delete store.prog[key];
     var items = onlyItems || set.items;
@@ -398,6 +425,7 @@
       }),
       i: 0, done: false, elapsedMs: 0
     };
+    log("start", { set: key, n: items.length, retry: !!onlyItems });
     return true;
   }
 
@@ -461,6 +489,7 @@
     if (ok) delete store.wrong[it.q.id]; else store.wrong[it.q.id] = 1;
     recordResult(it);
     persist();
+    log("answer", { q: it.q.id, ok: ok, picked: it.picked, ms: Math.round(it.elapsedMs) || null, set: session.key });
   }
 
   function finish() {
@@ -470,6 +499,7 @@
     delete store.prog[s.key];
     save();
     var score = s.items.filter(function (x) { return x.ok; }).length;
+    log("finish", { set: s.key, score: score, n: s.items.length, ms: Math.round(s.elapsedMs) || null });
     if (!s.noBest) {
       var b = store.best[s.key];
       if (!b || score >= b[0] || b[1] !== s.items.length) store.best[s.key] = [score, s.items.length];
@@ -633,6 +663,7 @@
       var id = el.getAttribute("data-id"), marked = !store.stars[id];
       if (marked) store.stars[id] = 1; else delete store.stars[id];
       save();
+      log("star", { q: id, on: marked });
       if (location.hash === "#/stars") viewStars();
       else app.querySelectorAll('[data-act="star"]').forEach(function (button) {
         if (button.getAttribute("data-id") !== id) return;
@@ -695,6 +726,7 @@
   function route() {
     pauseClock();
     var h = location.hash || "#/", m;
+    if (!/^#\/q\//.test(h)) log("view", { page: h.slice(0, 40) });
     if ((m = /^#\/l\/(w\d\d)$/.exec(h))) { session = null; viewLecture(m[1]); window.scrollTo(0, 0); return; }
     if (h === "#/stars") { session = null; viewStars(); window.scrollTo(0, 0); return; }
     if ((m = /^#\/q\/([\w.]+)$/.exec(h))) {
@@ -717,6 +749,7 @@
       if (--left === 0) {
         migrateResults();
         document.getElementById("export-footer").hidden = false;
+        log("open", { v: VERSION, mobile: window.innerWidth < 768 });
         route();
       }
     };
