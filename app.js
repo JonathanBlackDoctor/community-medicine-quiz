@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var VERSION = "9";
+  var VERSION = "10";
   var LECS = [
     { id: "w01", week: 1, title: "보건의료에 대한 이해 1", prof: "이중정" },
     { id: "w02", week: 2, title: "보건의료에 대한 이해 2", prof: "이중정" },
@@ -406,6 +406,8 @@
     if (s.done) return viewResult();
     var it = s.items[s.i], q = it.q, n = s.items.length;
     var answered = it.ok !== null;
+    var forward = '<button class="btn" data-act="next">' + (s.i + 1 < n ? "다음 문제" : "결과 보기") + '</button>';
+    var action = "";
     var h = '<div class="top quiz-top"><a class="back" href="' + s.back + '">‹ 나가기</a>' + setClockMarkup(s) + '<span class="count"><button class="restart" data-act="restart">처음부터</button>' + (s.i + 1) + " / " + n + "</span></div>";
     var meta = [s.title];
     if (q.label) meta = [q.label];
@@ -425,21 +427,23 @@
       });
       h += "</div>";
       if (answered) {
-        h += '<div class="exp"><div class="verdict ' + (it.ok ? "ok" : "no") + '">' + mini(it.ok ? 2 : 18, 'inline-mini') + (it.ok ? "정답" : "오답") + questionTime(it) + starButton(q, true) + "</div>" + fmt(q.e) + cautions(q) + "</div>" +
-          '<div class="actions"><button class="btn" data-act="next">' + (s.i + 1 < n ? "다음 문제" : "결과 보기") + "</button></div>";
+        h += '<div class="exp"><div class="verdict ' + (it.ok ? "ok" : "no") + '">' + mini(it.ok ? 2 : 18, 'inline-mini') + (it.ok ? "정답" : "오답") + questionTime(it) + starButton(q, true) + "</div>" + fmt(q.e) + cautions(q) + "</div>";
+        action = forward;
       }
     } else {
       if (!it.shown) {
-        h += '<div class="actions"><button class="btn" data-act="show">답 보기</button></div>';
+        action = '<button class="btn" data-act="show">답 보기</button>';
       } else {
         h += '<div class="exp"><div class="short-answer-time">' + questionTime(it) + starButton(q, true) + '</div><div class="ans">' + fmt(q.ans) + "</div>" + fmt(q.e) + cautions(q) + "</div>";
         if (!answered) {
           h += '<div class="actions"><button class="btn ghost" data-act="self" data-ok="0">몰랐어요</button><button class="btn" data-act="self" data-ok="1">알고 있었어요</button></div>';
         } else {
-          h += '<div class="actions"><button class="btn" data-act="next">' + (s.i + 1 < n ? "다음 문제" : "결과 보기") + "</button></div>";
+          action = forward;
         }
       }
     }
+    var previous = s.i > 0 ? '<button class="btn ghost previous" data-act="prev">‹ 이전 문제</button>' : "";
+    if (previous || action) h += '<div class="actions quiz-actions">' + previous + action + '</div>';
     app.innerHTML = h;
     resumeClock();
     window.scrollTo(0, 0);
@@ -523,6 +527,8 @@
       mark(it, el.getAttribute("data-ok") === "1"); next();
     } else if (act === "next") {
       next();
+    } else if (act === "prev") {
+      previousQuestion();
     } else if (act === "restart") {
       if (confirm("이 세트를 처음부터 다시 풀까요? 지금까지의 진행 위치는 지워집니다.") && startQuiz(s.key, null, true)) viewQuiz();
     } else if (act === "retry") {
@@ -537,6 +543,14 @@
   function next() {
     var s = session;
     if (s.i + 1 < s.items.length) { checkpointClock(); s.i++; persist(); viewQuiz(); } else { finish(); viewResult(); }
+  }
+  function previousQuestion() {
+    var s = session;
+    if (!s || s.done || s.i === 0) return;
+    checkpointClock();
+    s.i--;
+    persist();
+    viewQuiz();
   }
   document.addEventListener("keydown", function (ev) {
     if (!session || session.done || !/^#\/q\//.test(location.hash) || ev.metaKey || ev.ctrlKey || ev.altKey) return;

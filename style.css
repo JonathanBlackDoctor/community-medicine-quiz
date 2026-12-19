@@ -263,6 +263,7 @@ a.row:hover, button.row:hover { background: #fffbf8; }
 .btn { background: var(--accent); color: white; font-weight: 720; min-height: 49px; }
 .btn.ghost { color: var(--accent); background: white; border-color: var(--line); }
 .btn.ghost:hover { border-color: var(--accent); }
+.quiz-actions .previous { flex: 0 0 auto; min-width: 113px; padding-inline: 13px; }
 .panel { border: 0; padding: 0; }
 .sum h3 { margin-top: 27px; font-size: 17px; }
 .sum li { font-size: 15px; }
