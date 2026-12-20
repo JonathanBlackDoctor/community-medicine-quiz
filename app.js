@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var VERSION = "15";
+  var VERSION = "16";
   var LECS = [
     { id: "w01", week: 1, title: "보건의료에 대한 이해 1", prof: "이중정" },
     { id: "w02", week: 2, title: "보건의료에 대한 이해 2", prof: "이중정" },
@@ -422,6 +422,8 @@
     allItems().forEach(function (q) { map[q.id] = q; });
     for (var k = 0; k < p.it.length; k++) {
       var r = p.it[k], q = map[r[0]];
+      // 서술형에서 객관식으로 바뀐 문항: 풀던 세트를 지우지 않고 원래 보기 순서로 이어 풉니다.
+      if (q && q.c && r[1] === null) r = [r[0], q.c.map(function (_, j) { return j; }), null, r[3], 0, r[5]];
       if (!q || (q.c && (!r[1] || r[1].length !== q.c.length)) || (!q.c && r[1])) return null;
       items.push({ q: q, order: r[1], picked: r[2], ok: r[3], shown: !!r[4], elapsedMs: validMs(r[5]) ? r[5] : r[3] === null && !r[4] ? 0 : null });
     }
@@ -597,7 +599,8 @@
         var position = Array.isArray(r.order) ? r.order.indexOf(index) + 1 : 0;
         return (position ? position + "번 " : "") + q.c[index];
       }
-      var result = graded ? (q.c ? (r.ok ? "정답" : "오답") : (r.ok ? "자가채점 정답" : "자가채점 오답"))
+      var selfGraded = !q.c || r.order === null; // 객관식으로 바뀌기 전에 서술형으로 푼 기록 포함
+      var result = graded ? (!selfGraded ? (r.ok ? "정답" : "오답") : (r.ok ? "자가채점 정답" : "자가채점 오답"))
         : r.shown ? "해설 확인·미채점" : "미응답";
       return [
         "문항", starSource(q), q.label ? q.n : Number(parts[2]) + 1, q.id, result,
@@ -633,7 +636,7 @@
       var lines = ["지역사회의료 통합 풀이 결과", summary,
         "이 브라우저의 문항별 최신 저장 기록과 현재 별표·오답 노트입니다.",
         "이전 버전에서 이미 완료한 세트는 남아 있는 최고 점수와 오답 기록만 포함되며 당시 개별 답안은 확인할 수 없습니다.",
-        "서술형은 자가채점입니다. 보기 번호는 실제 풀 때의 순서입니다."];
+        "예전에 서술형으로 푼 기출은 자가채점으로 표시합니다. 보기 번호는 실제 풀 때의 순서입니다."];
       rows.forEach(function (r) {
         lines.push("", "[" + r[1] + " · " + r[2] + "번 / " + r[3] + "] " + r[5] + " " + r[4],
           r[11], "내 답 " + (r[7] || "—") + " | 정답 " + (r[8] || "—") + " | 풀이 시간 " + (r[9] || "—"));
